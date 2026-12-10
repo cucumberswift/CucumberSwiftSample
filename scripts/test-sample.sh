@@ -49,8 +49,8 @@ mutation_scores() {
 }
 
 # The app that a sample's UI tests launch, which the sample's coverage scores must include, as the name of its folder in
-# the run's manifest. A sample with one has its tests' CucumberSwift coverage files written to the results folder, and
-# the script then checks that the scores include the app's code (see check_process_coverage below).
+# the run's manifest. A sample with one has its tests' CucumberSwift coverage files written to the test runner's
+# container, and the script then checks that the scores include the app's code (see check_process_coverage below).
 process_app() {
   case "$1" in
     UITestCoverage) echo "Greeter.app" ;;
@@ -183,6 +183,11 @@ test_sample() {
     local app coverage_dir
     app=$(process_app "$sample")
     coverage_dir="$results_dir/$sample-$plan-coverage"
+    if [ -n "$app" ]; then
+      # A UI test's runner is sandboxed and writes only inside its own container, so its CucumberSwift coverage files
+      # go to the container's temporary folder, which is named after the runner's bundle ID.
+      coverage_dir="$HOME/Library/Containers/org.cucumberswift.samples.${app%.app}UITests.xctrunner/Data/tmp/$sample-$plan-coverage"
+    fi
     rm -rf "$coverage_dir"
     if [ -n "$app" ]; then
       export TEST_RUNNER_CUCUMBER_COVERAGE_PATH="$coverage_dir"
