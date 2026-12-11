@@ -105,6 +105,11 @@ check_process_coverage() {
   fi
   if ! grep -Eq 'CucumberSwift coverage: [^:]+: [1-9][0-9]*% of the code its scenarios ran' "$log"; then
     echo "::error::$label: the log has no line that says the scenarios ran any of the app's code"
+    # What CucumberSwift read: the raw profiles that the app wrote, and the binaries in the manifest.
+    ls -laR "$(dirname "$manifest")" || true
+    echo "The app's LLVM_PROFILE_FILE:"
+    grep -o 'LLVM_PROFILE_FILE=[^ ]*' "${app_environment:-/dev/null}" | sort -u || true
+    python3 -c 'import json, sys; print("\n".join(b["path"] for b in json.load(open(sys.argv[1]))["binaries"]))' "$manifest" || true
     return 1
   fi
   python3 - "$manifest" "$app" <<'PYTHON'
@@ -194,12 +199,21 @@ test_sample() {
     else
       unset TEST_RUNNER_CUCUMBER_COVERAGE_PATH
     fi
+    # Records the app's environment while it runs, to show the LLVM_PROFILE_FILE that the app was launched with.
+    local sampler=""
+    if [ -n "$app" ]; then
+      app_environment="$results_dir/$sample-$plan-app-environment.txt"
+      : > "$app_environment"
+      ( while true; do ps eww -ax -o command | grep "[${app:0:1}]${app:1}/Contents/MacOS/" | head -1 >> "$app_environment"; sleep 0.5; done ) &
+      sampler=$!
+    fi
     # -skipMacroValidation and -skipPackagePluginValidation: Xcode asks before it runs a
     # package's macros or plugins the first time, and xcodebuild cannot ask, so it would refuse
     # to build a sample that uses them. Every sample uses the CucumberSwiftLint plugin.
     xcodebuild test -project "$dir/$sample.xcodeproj" -scheme "$sample" ${plan_args[@]+"${plan_args[@]}"} \
       -destination 'platform=macOS' -skipMacroValidation -skipPackagePluginValidation -resultBundlePath "$bundle" 2>&1 | tee "$log" || xcodebuild_status=$?
     echo "::endgroup::"
+    [ -z "$sampler" ] || kill "$sampler" 2>/dev/null || true
 
     if [ -n "$app" ] && ! check_process_coverage "$label" "$app" "$coverage_dir" "$log"; then
       status=1
