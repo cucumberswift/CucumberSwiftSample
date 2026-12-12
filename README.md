@@ -16,6 +16,7 @@ sample's README.
 | [StepDefinitionMacros](Tuist/StepDefinitionMacros/README.md) | Step definitions written as macros, `#Given`, `#When` and `#Then`, checked when they compile: typed closure arguments, the `Step` argument, a localized macro, and the compiler's errors and fixes | 6.4.0 or later |
 | [ParallelTesting](Tuist/ParallelTesting/README.md) | Scenarios run side by side with Xcode's parallel testing, through CucumberSwift's experimental parallel testing setting, with a serial test plan to compare | 6.4.0 or later |
 | [MutationTesting](Tuist/MutationTesting/README.md) | Mutation testing: scenarios that miss a change and the scenarios that kill it, an equivalent mutant ignored by a comment, and a Mutation test that fails in Xcode | 6.9.0 or later |
+| [UITestCoverage](Tuist/UITestCoverage/README.md) | The code of an app that a UI test launches, scored with code coverage, redundancy and redundant-step scores | 6.11.0 or later |
 | [BazelModule](Bazel/BazelModule/README.md) | CucumberSwift in a Bazel project: one test target, one feature file, its step definitions, with `bazel_dep` and `git_override` | 6.4.0 or later |
 
 A sample's "CucumberSwift" column can name a version that CucumberSwift hasn't released yet, for a
