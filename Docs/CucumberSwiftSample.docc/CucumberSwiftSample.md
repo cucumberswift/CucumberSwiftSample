@@ -51,6 +51,7 @@ CUCUMBER_SWIFT_PATH=~/src/CucumberSwift mise run generate
 | <doc:StepDefinitionMacros> | Step definitions written as macros, `#Given`, `#When` and `#Then`, checked when they compile: typed closure arguments, the `Step` argument, a localized macro, and the compiler's errors and fixes | macOS unit test bundle | 16.3 or later | 6.4.0 or later |
 | <doc:ParallelTesting> | Scenarios run side by side with Xcode's parallel testing, through CucumberSwift's experimental parallel testing setting, with a serial test plan to compare | macOS unit test bundle | 16.3 or later | 6.4.0 or later |
 | <doc:MutationTesting> | Mutation testing: scenarios that miss a change and the scenarios that kill it, an equivalent mutant ignored by a comment, and a Mutation test that fails in Xcode | macOS unit test bundle | 16.3 or later | 6.9.0 or later |
+| <doc:UITestCoverage> | The code of an app that a UI test launches, scored with code coverage, redundancy and redundant-step scores | macOS UI test bundle | 16.3 or later | 6.11.0 or later |
 | <doc:BazelModule> | CucumberSwift in a Bazel project: one test target, one feature file, its step definitions, with `bazel_dep` and `git_override` | Bazel `macos_unit_test` and `ios_unit_test` | 16.3 or later | 6.4.0 or later |
 
 ### Add CucumberSwift to your own project
@@ -66,4 +67,5 @@ CucumberSwift's step-by-step tutorials set up a test target from scratch, with [
 - <doc:StepDefinitionMacros>
 - <doc:ParallelTesting>
 - <doc:MutationTesting>
+- <doc:UITestCoverage>
 - <doc:BazelModule>
