@@ -29,6 +29,11 @@ let project = Project(
             settings: .settings(base: [
                 "SWIFT_VERSION": "6.0",
                 "CODE_SIGN_IDENTITY": "-",
+                // The app is built with code coverage by these flags, not by the scheme's code coverage option: with that
+                // option Xcode sets LLVM_PROFILE_FILE in the app's environment to a file of its own, and the
+                // `launchEnvironment` that the test sets loses.
+                "OTHER_SWIFT_FLAGS": "$(inherited) -profile-generate -profile-coverage-mapping",
+                "OTHER_LDFLAGS": "$(inherited) -fprofile-instr-generate",
             ])
         ),
         .target(
@@ -57,11 +62,8 @@ let project = Project(
         .scheme(
             name: "UITestCoverage",
             buildAction: .buildAction(targets: ["Greeter", "GreeterUITests"]),
-            // Code coverage of the app only: the test bundle's own code isn't what the scores are about.
-            testAction: .targets(
-                ["GreeterUITests"],
-                options: .options(coverage: true, codeCoverageTargets: ["Greeter"])
-            )
+            // No code coverage option: see the app's OTHER_SWIFT_FLAGS above.
+            testAction: .targets(["GreeterUITests"])
         ),
     ]
 )
