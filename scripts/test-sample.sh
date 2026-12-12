@@ -129,8 +129,13 @@ for scenario in scenarios:
         problems.append(scenario["name"] + " ran none of the app's code")
     if not coverage.get("backgroundRegions"):
         problems.append(scenario["name"] + ": the Background's steps ran none of the app's code")
-    steps.append(sorted(sorted(step["regions"]) for step in coverage.get("steps", []) if step["regions"]))
-if len(steps) == len({json.dumps(s) for s in steps}):
+    signature = sorted(sorted(step["regions"]) for step in coverage.get("steps", []) if step["regions"])
+    if not signature:
+        problems.append(scenario["name"] + ": its steps after the Background ran none of the app's code")
+    steps.append(signature)
+# Two scenarios that ran nothing after the Background have the same empty signature, which isn't the same code.
+signatures = [json.dumps(s) for s in steps if s]
+if len(signatures) == len(set(signatures)):
     problems.append("no two scenarios ran the same code, but two of them should")
 for problem in problems:
     print("::error::" + problem)
