@@ -48,6 +48,15 @@ mutation_scores() {
   esac
 }
 
+# The app that a sample's UI tests launch, which the sample's coverage scores must include, as the name of its folder in
+# the run's manifest. A sample with one has its tests' CucumberSwift coverage files written to the test runner's
+# container, and the script then checks that the scores include the app's code (see check_process_coverage below).
+process_app() {
+  case "$1" in
+    UITestCoverage) echo "Greeter.app" ;;
+  esac
+}
+
 # Lowercase letters and digits only, so a scenario matches its test whether test names
 # are readable ("Checkout › Apply a discount code") or camel case ("ApplyADiscountCode").
 normalize() {
@@ -81,6 +90,52 @@ def count(nodes, in_coverage=False):
                            in_coverage or (node.get("nodeType") == "Test Suite" and node.get("name", "").endswith("Coverage scores")))
     return total
 print(count(json.loads(sys.argv[1]).get("testNodes", [])))' "$1"
+}
+
+# Checks the manifest of the sample's last run: the app's binary is in it, and every scenario ran the app's code, which
+# the Background's steps ran too, and two scenarios ran the same code, so the redundancy has something to find. Passing the
+# environment through `xcodebuild` as TEST_RUNNER_* variables reaches the test runner.
+check_process_coverage() {
+  local label=$1 app=$2 coverage_dir=$3 log=$4
+  local manifest
+  manifest=$(ls -t "$coverage_dir"/run-*/manifest.json 2>/dev/null | head -1 || true)
+  if [ -z "$manifest" ]; then
+    echo "::error::$label: CucumberSwift wrote no manifest to $coverage_dir"
+    return 1
+  fi
+  if ! grep -Eq 'CucumberSwift coverage: [^:]+: [1-9][0-9]*% of the code its scenarios ran' "$log"; then
+    echo "::error::$label: the log has no line that says the scenarios ran any of the app's code"
+    # What CucumberSwift read: the raw profiles that the app wrote, and the binaries in the manifest.
+    ls -laR "$(dirname "$manifest")" || true
+    echo "The app's LLVM_PROFILE_FILE:"
+    grep -o 'LLVM_PROFILE_FILE=[^ ]*' "${app_environment:-/dev/null}" | sort -u || true
+    python3 -c 'import json, sys; print("\n".join(b["path"] for b in json.load(open(sys.argv[1]))["binaries"]))' "$manifest" || true
+    return 1
+  fi
+  python3 - "$manifest" "$app" <<'PYTHON'
+import json, sys
+manifest = json.load(open(sys.argv[1]))
+app = sys.argv[2]
+problems = []
+if not any("/" + app + "/" in binary["path"] for binary in manifest["binaries"]):
+    problems.append("no binary in the manifest is inside " + app + ": " + ", ".join(b["path"] for b in manifest["binaries"]))
+scenarios = manifest["scenarios"]
+if not scenarios:
+    problems.append("the manifest has no scenario")
+steps = []
+for scenario in scenarios:
+    coverage = scenario.get("coverage") or {}
+    if not coverage.get("regions"):
+        problems.append(scenario["name"] + " ran none of the app's code")
+    if not coverage.get("backgroundRegions"):
+        problems.append(scenario["name"] + ": the Background's steps ran none of the app's code")
+    steps.append(sorted(sorted(step["regions"]) for step in coverage.get("steps", []) if step["regions"]))
+if len(steps) == len({json.dumps(s) for s in steps}):
+    problems.append("no two scenarios ran the same code, but two of them should")
+for problem in problems:
+    print("::error::" + problem)
+sys.exit(1 if problems else 0)
+PYTHON
 }
 
 test_sample() {
@@ -130,12 +185,39 @@ test_sample() {
 
     echo "::group::$label: test"
     local xcodebuild_status=0
+    local app coverage_dir
+    app=$(process_app "$sample")
+    coverage_dir="$results_dir/$sample-$plan-coverage"
+    if [ -n "$app" ]; then
+      # A UI test's runner is sandboxed and writes only inside its own container, so its CucumberSwift coverage files
+      # go to the container's temporary folder, which is named after the runner's bundle ID.
+      coverage_dir="$HOME/Library/Containers/org.cucumberswift.samples.${app%.app}UITests.xctrunner/Data/tmp/$sample-$plan-coverage"
+    fi
+    rm -rf "$coverage_dir"
+    if [ -n "$app" ]; then
+      export TEST_RUNNER_CUCUMBER_COVERAGE_PATH="$coverage_dir"
+    else
+      unset TEST_RUNNER_CUCUMBER_COVERAGE_PATH
+    fi
+    # Records the app's environment while it runs, to show the LLVM_PROFILE_FILE that the app was launched with.
+    local sampler=""
+    if [ -n "$app" ]; then
+      app_environment="$results_dir/$sample-$plan-app-environment.txt"
+      : > "$app_environment"
+      ( while true; do ps eww -ax -o command | grep "[${app:0:1}]${app:1}/Contents/MacOS/" | head -1 >> "$app_environment"; sleep 0.5; done ) &
+      sampler=$!
+    fi
     # -skipMacroValidation and -skipPackagePluginValidation: Xcode asks before it runs a
     # package's macros or plugins the first time, and xcodebuild cannot ask, so it would refuse
     # to build a sample that uses them. Every sample uses the CucumberSwiftLint plugin.
     xcodebuild test -project "$dir/$sample.xcodeproj" -scheme "$sample" ${plan_args[@]+"${plan_args[@]}"} \
       -destination 'platform=macOS' -skipMacroValidation -skipPackagePluginValidation -resultBundlePath "$bundle" 2>&1 | tee "$log" || xcodebuild_status=$?
     echo "::endgroup::"
+    [ -z "$sampler" ] || kill "$sampler" 2>/dev/null || true
+
+    if [ -n "$app" ] && ! check_process_coverage "$label" "$app" "$coverage_dir" "$log"; then
+      status=1
+    fi
 
     # The samples stay clean, so a warning from CucumberSwiftLint fails the sample. It prints
     # them under its build step, "Checking feature files in <target>", which ends at a blank line.
