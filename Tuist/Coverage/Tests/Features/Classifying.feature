@@ -1,6 +1,7 @@
 # Role: the BEFORE of a coverage error, on purpose.
-# Shows: one scenario classifies one number, so it runs 4 of the 9 regions in `classify(_:)`. That
-# is 44%, at or below the error level of 50% that the scheme sets. The feature fails its Coverage
+# Shows: one scenario classifies one number, so it runs 7 of the 12 regions in the functions it
+# enters, and 5 regions of `classify(_:)` are not run. That is 58%, at or below the error level of
+# 60% that the scheme sets. The feature fails its Coverage
 # test, and the message names `classify(_:)` as the code that no scenario ran.
 # Fix: Classifying-optimized.feature classifies a number for each case.
 

@@ -1,5 +1,5 @@
 # Role: the AFTER of the coverage error: one Scenario Outline with a row for each case.
-# Shows: the 6 examples run every case of `classify(_:)`, so the coverage is 100%. The examples run
+# Shows: the 6 examples run every case of `classify(_:)`, so the coverage is 100%, 12 of 12 regions. The examples run
 # different code, so none is redundant.
 
 Feature: Classifying, optimized

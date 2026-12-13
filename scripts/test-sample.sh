@@ -38,18 +38,20 @@ parallel_plans() {
 }
 
 # Checks that a sample that measures coverage did: a manifest with a problem-free run, a non-empty
-# coverage file for each scenario it lists, and the scores that raise one issue on each feature:
-# Dividing's coverage at the warning level, Classifying's at the error level, Subtracting's
-# redundancy at the warning level and Adding's at the error level, and redundant steps in Profile
-# menu. Each optimized feature must raise none. It also checks the redundant steps at or above the
-# warning level of 50%: Adding's and Subtracting's repeat each other's code in full, and Profile
-# menu's 2 click steps share the code that opens the menu. Prints a message and returns 1 if not.
+# coverage file for each scenario it lists, 3 scenarios that add no coverage of their own (2 in
+# Adding, 1 in Subtracting), and the redundant steps at or above the warning level of 50%. Then it
+# compares what the run printed with expected-output.txt: the summary of each feature and Rule, and
+# each warning and error at a line of a feature file, with their percentages. The scores raise one
+# issue on each feature: Dividing's coverage and Showing's second Rule's at the warning level,
+# Classifying's coverage at the error level, Adding's redundancy at the error level, Subtracting's at
+# the warning level, and redundant steps in Decimals and Doubling. Each optimized feature raises
+# none. Prints a message and returns 1 if not.
 # The sample's scheme sends the files to coverage/ next to its Project.swift.
 check_coverage() {
-  local dir=$1 label=$2
-  python3 - "$dir/coverage" "$label" <<'PY'
-import glob, json, os, sys
-folder, label = sys.argv[1], sys.argv[2]
+  local dir=$1 label=$2 log=$3
+  python3 - "$dir/coverage" "$label" "$log" <<'PY'
+import glob, json, os, re, sys
+folder, label, log = sys.argv[1], sys.argv[2], sys.argv[3]
 runs = sorted(glob.glob(os.path.join(folder, "run-*")), key=os.path.getmtime)
 if not runs:
     sys.exit(f"::error::{label}: wrote no coverage run in {folder}")
@@ -68,41 +70,82 @@ for scenario in manifest["scenarios"]:
             sys.exit(f"::error::{label}: \"{profile}\" is missing or empty")
 if manifest.get("scoresProblem"):
     sys.exit(f"::error::{label}: no scores: {manifest['scoresProblem']}")
-rules = {f["featureName"]: f["scores"] for f in manifest.get("features", [])}
-def score(rule, kind):
-    s = rules.get(rule)
-    if not s:
-        sys.exit(f"::error::{label}: no scores for the {rule} feature")
-    if kind == "coverage":
-        return round(100 * s["coveredRegions"] / s["regionsInFunctionsRun"])
-    return round(s["redundancy"])
-expected = [("Dividing", "coverage", 51, 80), ("Dividing", "redundancy", 0, 29),
-            ("Classifying", "coverage", 0, 50), ("Classifying", "redundancy", 0, 29),
-            ("Adding", "coverage", 81, 100), ("Adding", "redundancy", 40, 100),
-            ("Decimals", "coverage", 81, 100), ("Decimals", "redundancy", 0, 29),
-            ("Doubling", "coverage", 81, 100), ("Doubling", "redundancy", 0, 29)]
-expected += [(f"{rule}, optimized", kind, 81 if kind == "coverage" else 0, 100 if kind == "coverage" else 29)
-             for rule in ("Dividing", "Classifying", "Adding", "Decimals", "Doubling")
-             for kind in ("coverage", "redundancy")]
-adds_nothing = sum(s["addsNothing"] for scores in rules.values() for s in scores["scenarios"])
-if adds_nothing != 2:
-    sys.exit(f"::error::{label}: 2 scenarios should add no coverage of their own, not {adds_nothing}")
+# The scores of each feature, and of each of its Rules, as the manifest has them.
+features = {}
+for f in manifest.get("features", []):
+    features[(f["featureName"], f.get("rule"))] = f["scores"]
+adds_nothing = sum(s["addsNothing"] for (name, rule), scores in features.items() if not rule for s in scores["scenarios"])
+if adds_nothing != 3:
+    sys.exit(f"::error::{label}: 3 scenarios should add no coverage of their own, not {adds_nothing}")
 # Each redundant step at or above the warning level, as (line, percent, line of the other step,
 # suggests a Scenario Outline). The manifest also lists the steps below the level.
 expected_steps = {
     "Adding": [(15, 100, 19, True), (19, 100, 15, True), (23, 100, 15, True)],
     "Decimals": [(15, 100, 20, False), (20, 100, 15, False)],
     "Doubling": [(15, 80, 19, False), (19, 80, 15, False)],
+    "Subtracting": [(15, 100, 23, True), (23, 100, 15, True)],
 }
-for rule in rules:
-    steps = expected_steps.get(rule, [])
+for (name, rule), scores in features.items():
+    if rule:
+        continue
+    steps = expected_steps.get(name, [])
     found = sorted((s["line"], round(s["percent"]), s["similarTo"], s["suggestsOutline"])
-                   for s in rules[rule].get("redundantSteps", []) if round(s["percent"]) >= 50)
+                   for s in scores.get("redundantSteps", []) if round(s["percent"]) >= 50)
     if found != steps:
-        sys.exit(f"::error::{label}: {rule}'s redundant steps should be {steps}, not {found}")
-print(f"{label}: {len(manifest['scenarios'])} scenarios wrote coverage; " +
-      ", ".join(f"{rule} {kind} {score(rule, kind)}%" for rule, kind, _, _ in expected))
+        sys.exit(f"::error::{label}: {name}'s redundant steps should be {steps}, not {found}")
+# What the test run printed must be exactly the expected output next to Project.swift: the summary
+# that CucumberSwift prints for each feature and each Rule when it finishes, and each warning and
+# error that it prints at a line of a feature file. Times and paths vary, so they are normalized.
+# To update the file after a change on purpose, with CUCUMBER_SWIFT_PATH set so that it has the warnings:
+# UPDATE_EXPECTED_OUTPUT=1 mise run test Coverage.
+printed = []
+for line in open(log, errors="replace"):
+    line = line.rstrip("\n")
+    if re.match(r"CucumberSwift coverage: .+: \d+% of the code its scenarios ran", line):
+        printed.append(line)
+    else:
+        m = re.search(r"/Features/([\w-]+\.feature:\d+: (?:warning|error): .*)", line)
+        if m:
+            printed.append(m[1])
+# A CucumberSwift release before its next one prints the errors but not the warnings, which Xcode shows
+# from the result bundle. So the release leg compares the summaries and errors, and the main leg, which
+# sets CUCUMBER_SWIFT_PATH, compares the warnings too.
+if not os.environ.get("CUCUMBER_SWIFT_PATH"):
+    printed = [line for line in printed if ": warning: " not in line]
+printed = sorted(re.sub(r"\d+\.\d+ s\b", "N s", re.sub(r"\d+\.\d+s\b", "N s", line)) for line in printed)
+expected_file = os.path.join(os.path.dirname(folder), "expected-output.txt")
+if os.environ.get("UPDATE_EXPECTED_OUTPUT"):
+    open(expected_file, "w").write("\n".join(printed) + "\n")
+expected_lines = open(expected_file).read().splitlines()
+if not os.environ.get("CUCUMBER_SWIFT_PATH"):
+    expected_lines = [line for line in expected_lines if ": warning: " not in line]
+if printed != expected_lines:
+    import difflib
+    diff = "\n".join(difflib.unified_diff(expected_lines, printed, "expected-output.txt", "printed", lineterm="", n=0))
+    sys.exit(f"::error::{label}: the printed summaries and issues differ from expected-output.txt:\n{diff}")
+print(f"{label}: {len(manifest['scenarios'])} scenarios wrote coverage; {len(printed)} printed summaries and issues match expected-output.txt")
 PY
+}
+
+# The mutation scores a sample's README and docs give, one per line: the tags that
+# `swift run cucumberswift-cli mutation-test --tags` runs, then the score line it must print. A sample with
+# scores also runs the command for each line, so the sample can't drift from its docs.
+mutation_scores() {
+  case "$1" in
+    MutationTesting)
+      echo "before 85.7% (12 of 14 mutants detected)"
+      echo "after 100.0% (14 of 14 mutants detected)"
+      ;;
+  esac
+}
+
+# The app that a sample's UI tests launch, which the sample's coverage scores must include, as the name of its folder in
+# the run's manifest. A sample with one has its tests' CucumberSwift coverage files written to the test runner's
+# container, and the script then checks that the scores include the app's code (see check_process_coverage below).
+process_app() {
+  case "$1" in
+    UITestCoverage) echo "Greeter.app" ;;
+  esac
 }
 
 # Lowercase letters and digits only, so a scenario matches its test whether test names
@@ -120,6 +163,75 @@ if sys.argv[1] == "count":
     print(summary.get("totalTestCount", 0))
 else:
     print("\n".join(sorted({f["testIdentifierString"] for f in summary.get("testFailures", [])})))' "$1" "$2"
+}
+
+# Counts the tests in a result bundle's "<Feature> › Coverage scores" suites (the JSON from
+# `xcresulttool get test-results tests`). CucumberSwift adds them when the tests are built
+# with code coverage, which a parallel test plan's runner doesn't measure, so a test plan's
+# count leaves them out.
+coverage_count() {
+  python3 -c 'import json, sys
+def count(nodes, in_coverage=False):
+    total = 0
+    for node in nodes:
+        if node.get("nodeType") == "Test Case":
+            total += in_coverage
+        else:
+            total += count(node.get("children", []),
+                           in_coverage or (node.get("nodeType") == "Test Suite" and node.get("name", "").endswith("Coverage scores")))
+    return total
+print(count(json.loads(sys.argv[1]).get("testNodes", [])))' "$1"
+}
+
+# Checks the manifest of the sample's last run: the app's binary is in it, and every scenario ran the app's code, which
+# the Background's steps ran too, and two scenarios ran the same code, so the redundancy has something to find. Passing the
+# environment through `xcodebuild` as TEST_RUNNER_* variables reaches the test runner.
+check_process_coverage() {
+  local label=$1 app=$2 coverage_dir=$3 log=$4
+  local manifest
+  manifest=$(ls -t "$coverage_dir"/run-*/manifest.json 2>/dev/null | head -1 || true)
+  if [ -z "$manifest" ]; then
+    echo "::error::$label: CucumberSwift wrote no manifest to $coverage_dir"
+    return 1
+  fi
+  if ! grep -Eq 'CucumberSwift coverage: [^:]+: [1-9][0-9]*% of the code its scenarios ran' "$log"; then
+    echo "::error::$label: the log has no line that says the scenarios ran any of the app's code"
+    # What CucumberSwift read: the raw profiles that the app wrote, and the binaries in the manifest.
+    ls -laR "$(dirname "$manifest")" || true
+    echo "The app's LLVM_PROFILE_FILE:"
+    grep -o 'LLVM_PROFILE_FILE=[^ ]*' "${app_environment:-/dev/null}" | sort -u || true
+    python3 -c 'import json, sys; print("\n".join(b["path"] for b in json.load(open(sys.argv[1]))["binaries"]))' "$manifest" || true
+    return 1
+  fi
+  python3 - "$manifest" "$app" <<'PYTHON'
+import json, sys
+manifest = json.load(open(sys.argv[1]))
+app = sys.argv[2]
+problems = []
+if not any("/" + app + "/" in binary["path"] for binary in manifest["binaries"]):
+    problems.append("no binary in the manifest is inside " + app + ": " + ", ".join(b["path"] for b in manifest["binaries"]))
+scenarios = manifest["scenarios"]
+if not scenarios:
+    problems.append("the manifest has no scenario")
+steps = []
+for scenario in scenarios:
+    coverage = scenario.get("coverage") or {}
+    if not coverage.get("regions"):
+        problems.append(scenario["name"] + " ran none of the app's code")
+    if not coverage.get("backgroundRegions"):
+        problems.append(scenario["name"] + ": the Background's steps ran none of the app's code")
+    signature = sorted(sorted(step["regions"]) for step in coverage.get("steps", []) if step["regions"])
+    if not signature:
+        problems.append(scenario["name"] + ": its steps after the Background ran none of the app's code")
+    steps.append(signature)
+# Two scenarios that ran nothing after the Background have the same empty signature, which isn't the same code.
+signatures = [json.dumps(s) for s in steps if s]
+if len(signatures) == len(set(signatures)):
+    problems.append("no two scenarios ran the same code, but two of them should")
+for problem in problems:
+    print("::error::" + problem)
+sys.exit(1 if problems else 0)
+PYTHON
 }
 
 test_sample() {
@@ -148,6 +260,11 @@ test_sample() {
   plans=$(python3 -c 'import json, sys; print(" ".join(p["name"] for p in json.load(sys.stdin)["testPlans"] or []))' <<<"$plans_json")
   [ -n "$plans" ] || plans="-"
 
+  # A sample with mutation scores turns mutation testing on when an earlier run left its report, and
+  # that report may be for other scenarios. Its tests run without one, as in a fresh checkout; the
+  # mutation-test runs at the end write a new one.
+  [ -z "$(mutation_scores "$sample")" ] || rm -rf "$dir/.build/mutation-testing"
+
   local expected parallel
   expected=$(expected_failures "$sample")
   parallel=$(parallel_plans "$sample")
@@ -164,12 +281,39 @@ test_sample() {
 
     echo "::group::$label: test"
     local xcodebuild_status=0
+    local app coverage_dir
+    app=$(process_app "$sample")
+    coverage_dir="$results_dir/$sample-$plan-coverage"
+    if [ -n "$app" ]; then
+      # A UI test's runner is sandboxed and writes only inside its own container, so its CucumberSwift coverage files
+      # go to the container's temporary folder, which is named after the runner's bundle ID.
+      coverage_dir="$HOME/Library/Containers/org.cucumberswift.samples.${app%.app}UITests.xctrunner/Data/tmp/$sample-$plan-coverage"
+    fi
+    rm -rf "$coverage_dir"
+    if [ -n "$app" ]; then
+      export TEST_RUNNER_CUCUMBER_COVERAGE_PATH="$coverage_dir"
+    else
+      unset TEST_RUNNER_CUCUMBER_COVERAGE_PATH
+    fi
+    # Records the app's environment while it runs, to show the LLVM_PROFILE_FILE that the app was launched with.
+    local sampler=""
+    if [ -n "$app" ]; then
+      app_environment="$results_dir/$sample-$plan-app-environment.txt"
+      : > "$app_environment"
+      ( while true; do ps eww -ax -o command | grep "[${app:0:1}]${app:1}/Contents/MacOS/" | head -1 >> "$app_environment"; sleep 0.5; done ) &
+      sampler=$!
+    fi
     # -skipMacroValidation and -skipPackagePluginValidation: Xcode asks before it runs a
     # package's macros or plugins the first time, and xcodebuild cannot ask, so it would refuse
     # to build a sample that uses them. Every sample uses the CucumberSwiftLint plugin.
     xcodebuild test -project "$dir/$sample.xcodeproj" -scheme "$sample" ${plan_args[@]+"${plan_args[@]}"} \
       -destination 'platform=macOS' -skipMacroValidation -skipPackagePluginValidation -resultBundlePath "$bundle" 2>&1 | tee "$log" || xcodebuild_status=$?
     echo "::endgroup::"
+    [ -z "$sampler" ] || kill "$sampler" 2>/dev/null || true
+
+    if [ -n "$app" ] && ! check_process_coverage "$label" "$app" "$coverage_dir" "$log"; then
+      status=1
+    fi
 
     # The samples stay clean, so a warning from CucumberSwiftLint fails the sample. It prints
     # them under its build step, "Checking feature files in <target>", which ends at a blank line.
@@ -205,6 +349,14 @@ test_sample() {
       status=1
     fi
     if [ -n "$parallel" ]; then
+      local tests coverage
+      if ! tests=$(xcrun xcresulttool get test-results tests --path "$bundle") ||
+        ! coverage=$(coverage_count "$tests") || ! [[ "$coverage" =~ ^[0-9]+$ ]]; then
+        echo "::error::$label: could not read the test results"
+        status=1
+        continue
+      fi
+      total=$((total - coverage))
       if [ -z "$first_total" ]; then
         first_total=$total
       elif [ "$total" -ne "$first_total" ]; then
@@ -247,7 +399,7 @@ test_sample() {
     fi
 
     # The Coverage sample's tests write a coverage file for each scenario.
-    if [ "$sample" = "Coverage" ] && ! check_coverage "$dir" "$label"; then
+    if [ "$sample" = "Coverage" ] && ! check_coverage "$dir" "$label" "$log"; then
       status=1
     fi
 
@@ -265,6 +417,25 @@ test_sample() {
     first_plan=false
     [ "$status" -ne 0 ] || echo "$label: passed${failed:+, failing only where it fails on purpose}"
   done
+
+  local tags score
+  while read -r tags score; do
+    [ -n "$tags" ] || continue
+    local mutation_log="$results_dir/$sample-mutation-$tags.log"
+    echo "::group::$sample: mutation-test --tags $tags"
+    local mutation_status=0
+    (cd "$dir" && swift run cucumberswift-cli mutation-test --tags "$tags") 2>&1 | tee "$mutation_log" || mutation_status=$?
+    echo "::endgroup::"
+    if [ "$mutation_status" -ne 0 ]; then
+      echo "::error::$sample: mutation-test --tags $tags exited with $mutation_status"
+      status=1
+    elif ! grep -qxF "Mutation score: $score" "$mutation_log"; then
+      echo "::error::$sample: mutation-test --tags $tags should print \"Mutation score: $score\", but printed: $(grep -m1 '^Mutation score:' "$mutation_log")"
+      status=1
+    else
+      echo "$sample: mutation-test --tags $tags scored $score"
+    fi
+  done <<<"$(mutation_scores "$sample")"
   return "$status"
 }
 

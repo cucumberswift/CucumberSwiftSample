@@ -36,6 +36,9 @@ extension Cucumber: @retroactive StepImplementation {
         When("I add {int} and {int}") { match, _ in
             shown = display.text(for: calculator.add(try match.first(\.int), try match.last(\.int)))
         }
+        When("I subtract {int} from {int}") { match, _ in
+            shown = display.text(for: calculator.subtract(try match.first(\.int), from: try match.last(\.int)))
+        }
         When("I divide {int} by {int}") { match, _ in
             do {
                 shown = display.text(for: try calculator.divide(try match.first(\.int), by: try match.last(\.int)))

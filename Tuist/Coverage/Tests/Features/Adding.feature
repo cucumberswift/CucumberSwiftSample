@@ -2,7 +2,7 @@
 # Shows: 3 scenarios add positive numbers through `add`, which has no branches, so they run the same
 # code. 2 of the 4 scenarios are redundant, so the feature's redundancy is 50%, at or above the
 # error level of 40% that the scheme sets. The feature fails its Redundancy test, and each
-# redundant scenario and each of its When steps gets a warning.
+# redundant scenario gets a warning, and so does each of the 3 When steps that repeat each other.
 # Fix: Adding-optimized.feature writes the positive numbers as one Scenario Outline.
 
 Feature: Adding

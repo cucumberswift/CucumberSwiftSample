@@ -10,6 +10,10 @@ public struct Calculator {
         first + second
     }
 
+    public func subtract(_ amount: Int, from value: Int) -> Int {
+        value - amount
+    }
+
     /// The exact quotient, which the display rounds to its decimal places.
     public func quotient(of first: Int, _ second: Int) -> Double {
         Double(first) / Double(second)
