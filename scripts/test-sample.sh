@@ -194,9 +194,9 @@ test_sample() {
     coverage_dir="$results_dir/$sample-$plan-coverage"
     if [ -n "$app" ]; then
       # A UI test's runner is sandboxed and writes only inside its own container, and the sample sets no coverage path, so
-      # CucumberSwift writes its coverage files to `_cucumberCoverage` in the container's temporary folder, which is named
+      # CucumberSwift writes its coverage files to `_cucumberCoverage` in the container's Documents folder, which is named
       # after the runner's bundle ID.
-      coverage_dir="$HOME/Library/Containers/org.cucumberswift.samples.${app%.app}UITests.xctrunner/Data/tmp/_cucumberCoverage"
+      coverage_dir="$HOME/Library/Containers/org.cucumberswift.samples.${app%.app}UITests.xctrunner/Data/Documents/_cucumberCoverage"
     fi
     rm -rf "$coverage_dir"
     unset TEST_RUNNER_CUCUMBER_COVERAGE_PATH
