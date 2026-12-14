@@ -1,6 +1,6 @@
 # Coverage
 
-Code coverage and redundancy scores for each feature: a macOS unit test bundle runs fourteen feature files against a framework, and CucumberSwift scores how much of the framework's code each feature's scenarios run, and how much of it they run more than once.
+Score the code coverage and redundancy of each feature. A macOS unit test bundle runs fourteen feature files against a framework. CucumberSwift scores how much of the framework's code each feature's scenarios run, and how much of it they run more than once.
 
 ## Overview
 
