@@ -93,8 +93,7 @@ print(count(json.loads(sys.argv[1]).get("testNodes", [])))' "$1"
 }
 
 # Checks the manifest of the sample's last run: the app's binary is in it, and every scenario ran the app's code, which
-# the Background's steps ran too, and two scenarios ran the same code, so the redundancy has something to find. Passing the
-# environment through `xcodebuild` as TEST_RUNNER_* variables reaches the test runner.
+# the Background's steps ran too, and two scenarios ran the same code, so the redundancy has something to find.
 check_process_coverage() {
   local label=$1 app=$2 coverage_dir=$3 log=$4
   local manifest
@@ -194,16 +193,13 @@ test_sample() {
     app=$(process_app "$sample")
     coverage_dir="$results_dir/$sample-$plan-coverage"
     if [ -n "$app" ]; then
-      # A UI test's runner is sandboxed and writes only inside its own container, so its CucumberSwift coverage files
-      # go to the container's temporary folder, which is named after the runner's bundle ID.
-      coverage_dir="$HOME/Library/Containers/org.cucumberswift.samples.${app%.app}UITests.xctrunner/Data/tmp/$sample-$plan-coverage"
+      # A UI test's runner is sandboxed and writes only inside its own container, and the sample sets no coverage path, so
+      # CucumberSwift writes its coverage files to `_cucumberCoverage` in the container's temporary folder, which is named
+      # after the runner's bundle ID.
+      coverage_dir="$HOME/Library/Containers/org.cucumberswift.samples.${app%.app}UITests.xctrunner/Data/tmp/_cucumberCoverage"
     fi
     rm -rf "$coverage_dir"
-    if [ -n "$app" ]; then
-      export TEST_RUNNER_CUCUMBER_COVERAGE_PATH="$coverage_dir"
-    else
-      unset TEST_RUNNER_CUCUMBER_COVERAGE_PATH
-    fi
+    unset TEST_RUNNER_CUCUMBER_COVERAGE_PATH
     # Records the app's environment while it runs, to show the LLVM_PROFILE_FILE that the app was launched with.
     local sampler=""
     if [ -n "$app" ]; then
