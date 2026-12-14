@@ -9,7 +9,7 @@ public struct Display {
     }
 
     public func text(for value: Int) -> String {
-        value < 0 ? "minus \(-value)" : "\(value)"
+        value < 0 ? "minus \(value.magnitude)" : "\(value)"
     }
 
     public func text(for value: Double) -> String {

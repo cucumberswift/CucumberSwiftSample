@@ -2,7 +2,7 @@
 # Shows: `When I double 6` and `When I triple 6` have different text, but each keys in the 6 before
 # it works on it. Keying in is most of each step's code, so each When step gets a warning that
 # suggests moving it to the Background.
-# Fix: Doubling-optimized.feature keys the number in once, in the Background, and redefines the
+# Fix: Doubling-optimized.feature enters the number in the Background, and redefines the
 # When steps to work on it.
 
 Feature: Doubling

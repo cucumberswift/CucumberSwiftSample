@@ -115,6 +115,8 @@ if not os.environ.get("CUCUMBER_SWIFT_PATH"):
 printed = sorted(re.sub(r"\d+\.\d+ s\b", "N s", re.sub(r"\d+\.\d+s\b", "N s", line)) for line in printed)
 expected_file = os.path.join(os.path.dirname(folder), "expected-output.txt")
 if os.environ.get("UPDATE_EXPECTED_OUTPUT"):
+    if not os.environ.get("CUCUMBER_SWIFT_PATH"):
+        sys.exit(f"::error::{label}: UPDATE_EXPECTED_OUTPUT needs CUCUMBER_SWIFT_PATH, so the file keeps its warnings")
     open(expected_file, "w").write("\n".join(printed) + "\n")
 expected_lines = open(expected_file).read().splitlines()
 if not os.environ.get("CUCUMBER_SWIFT_PATH"):

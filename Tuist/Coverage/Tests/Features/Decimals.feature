@@ -3,7 +3,7 @@
 # Given step repeats the code of the first. The scenarios themselves are not redundant: one divides
 # a positive number and one a negative number, which take different branches in the display. Each
 # Given step gets a warning that suggests moving it to the Background.
-# Fix: Decimals-optimized.feature sets the decimal places once, in the Background.
+# Fix: Decimals-optimized.feature sets the decimal places in the Background.
 
 Feature: Decimals
   The calculator rounds a quotient to the decimal places that the display shows.
