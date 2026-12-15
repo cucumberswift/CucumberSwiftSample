@@ -55,15 +55,15 @@ Press ⌘U to run the tests, then open each feature file in `Tests/Features`. Cl
 Adding's `Coverage scores` suites fail on purpose with the errors.
 
 From the command line, `mise run test Coverage` generates the project and runs its tests. It fails
-unless those are the only failures. It also checks that the manifest lists every scenario, that the
-summary and each warning and error that CucumberSwift prints are exactly the lines in
-`expected-output.txt`, percentages included, and that the redundant steps are the ones in
-`expected_steps` in `scripts/test-sample.sh`: the steps of Adding's and Subtracting's Scenario
-Outlines, and the steps of Decimals and Doubling that this README describes. CucumberSwift 6.10.0
-prints the errors but not the warnings. The path that you give CucumberSwift decides what the check
-compares. Without `CUCUMBER_SWIFT_PATH`, it compares the summaries and errors. With it, it compares
-the warnings too, so point it at a checkout that prints them, such as CucumberSwift's main branch.
-CI sets it only on the main leg.
+unless those are the only failures. It also checks that the manifest lists the expected number of
+scenarios for each feature, that the summary and each warning and error that CucumberSwift prints
+are exactly the lines in `expected-output.txt`, percentages included, and that the redundant steps
+are the ones in `expected_steps` in `scripts/test-sample.sh`: the steps in Adding and Subtracting
+that suggest a Scenario Outline, and the steps of Decimals and Doubling that this README describes.
+CucumberSwift 6.10.0 prints the errors but not the warnings. The path that you give CucumberSwift
+decides what the check compares. Without `CUCUMBER_SWIFT_PATH`, it compares the summaries and
+errors. With it, it compares the warnings too, so point it at a checkout that prints them, such as
+CucumberSwift's main branch. CI sets it only on the main leg.
 
 To build against a checkout of CucumberSwift of your own, set `CUCUMBER_SWIFT_PATH` to its absolute
 path, as the repository README describes:
@@ -74,9 +74,11 @@ CUCUMBER_SWIFT_PATH=~/src/CucumberSwift mise run generate
 
 To run `tuist generate` in this folder instead, name the variable `TUIST_CUCUMBER_SWIFT_PATH`.
 
-After a change on purpose, this command rewrites `expected-output.txt`, and the diff shows what
-changed. Set the path in the same command, because the update needs a checkout of CucumberSwift's
-main branch to keep the warnings:
+After a change on purpose, first update the counts in `expected_scenarios` and the steps in
+`expected_steps` in `scripts/test-sample.sh`, because the check fails on them before it writes the
+file. Then this command rewrites `expected-output.txt`, and the diff shows what changed. Set the
+path in the same command, because the update needs a checkout of CucumberSwift's main branch to keep
+the warnings:
 
 ```bash
 CUCUMBER_SWIFT_PATH=~/src/CucumberSwift UPDATE_EXPECTED_OUTPUT=1 mise run test Coverage
