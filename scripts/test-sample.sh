@@ -38,7 +38,7 @@ parallel_plans() {
 }
 
 # Checks that a sample that measures coverage did: a manifest with a problem-free run, a non-empty
-# coverage file for each scenario it lists, 3 scenarios that add no coverage of their own (2 in
+# coverage file for each scenario it lists, and the scenarios that each feature must list, 3 scenarios that add no coverage of their own (2 in
 # Adding, 1 in Subtracting), and the redundant steps at or above the warning level of 50%. Then it
 # compares what the run printed with expected-output.txt: the summary of each feature and Rule, and
 # each warning and error at a line of a feature file, with their percentages. The scores raise one
@@ -61,6 +61,19 @@ if manifest.get("problem"):
     sys.exit(f"::error::{label}: coverage problem: {manifest['problem']}")
 if not manifest["scenarios"]:
     sys.exit(f"::error::{label}: the coverage manifest lists no scenario")
+# The scenarios that the run must list, by feature: a scenario that the manifest leaves out is not
+# checked below. Change the counts when you add or remove a scenario.
+expected_scenarios = {
+    "Adding": 4, "Adding, optimized": 4, "Classifying": 1, "Classifying, optimized": 6,
+    "Decimals": 2, "Decimals, optimized": 2, "Dividing": 1, "Dividing, optimized": 2,
+    "Doubling": 2, "Doubling, optimized": 2, "Showing": 3, "Showing, optimized": 4,
+    "Subtracting": 3, "Subtracting, optimized": 2,
+}
+listed = {}
+for scenario in manifest["scenarios"]:
+    listed[scenario["featureName"]] = listed.get(scenario["featureName"], 0) + 1
+if listed != expected_scenarios:
+    sys.exit(f"::error::{label}: the manifest lists these scenarios by feature: {sorted(listed.items())}, not {sorted(expected_scenarios.items())}")
 for scenario in manifest["scenarios"]:
     if not scenario["profiles"]:
         sys.exit(f"::error::{label}: \"{scenario['name']}\" has no coverage file")
