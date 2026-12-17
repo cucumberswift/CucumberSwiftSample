@@ -11,12 +11,11 @@ extension Cucumber: @retroactive StepImplementation {
     }
 
     public func setupSteps() {
-        // The test bundle is built without code coverage, so CucumberSwift's automatic setting measures nothing.
-        Cucumber.coverage = true
         Given("the greeter app is running") { _, _ in
             app = XCUIApplication()
-            // The app is built with code coverage and the test bundle is not, so CucumberSwift scores the app's code
-            // only if the app writes its counters where CucumberSwift reads them.
+            // The app is built with code coverage and the test bundle is not. CucumberSwift's automatic setting measures,
+            // because the app is next to the UI test runner, and scores the app's code once the app writes its counters
+            // where CucumberSwift reads them.
             app.launchEnvironment.merge(Cucumber.coverageEnvironment(forProcess: "Greeter")) { _, new in new }
             app.launch()
             XCTAssertEqual(app.staticTexts["reply"].value as? String, "Ready")

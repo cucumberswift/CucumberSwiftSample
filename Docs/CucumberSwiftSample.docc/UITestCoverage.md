@@ -15,7 +15,7 @@ Score the code of an app that a UI test launches, with CucumberSwift's code cove
 
 ### Scoring the launched app
 
-The app runs in a process of its own, so the test process has none of its code. The test bundle is built without code coverage, so `setupSteps()` sets `Cucumber.coverage = true`. The step that launches the app merges `Cucumber.coverageEnvironment(forProcess: "Greeter")` into the app's `launchEnvironment`. The app then writes its code coverage counters to a file that CucumberSwift reads at each step, and CucumberSwift scores each scenario by the app code it ran.
+The app runs in a process of its own, so the test process has none of its code. The test bundle is built without code coverage, and `setupSteps()` sets no `Cucumber.coverage`, because CucumberSwift measures by default when an app built with code coverage is next to the UI test runner. The step that launches the app merges `Cucumber.coverageEnvironment(forProcess: "Greeter")` into the app's `launchEnvironment`. The app then writes its code coverage counters to a file that CucumberSwift reads at each step, and CucumberSwift scores each scenario by the app code it ran.
 
 - `Project.swift` builds the app with code coverage through its build settings, and the test bundle without it. The scheme's code coverage option stays off, because Xcode then replaces the `LLVM_PROFILE_FILE` that the test sets in `launchEnvironment`.
 - The Background launches the app, so the redundancy leaves that code out.
