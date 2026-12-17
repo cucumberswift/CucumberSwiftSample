@@ -74,11 +74,11 @@ CUCUMBER_SWIFT_PATH=~/src/CucumberSwift mise run generate
 
 To run `tuist generate` in this folder instead, name the variable `TUIST_CUCUMBER_SWIFT_PATH`.
 
-After a change on purpose, first update the counts in `expected_scenarios` and the steps in
-`expected_steps` in `scripts/test-sample.sh`, because the check fails on them before it writes the
-file. Then this command rewrites `expected-output.txt`, and the diff shows what changed. Set the
-path in the same command, because the update needs a checkout of CucumberSwift's main branch to keep
-the warnings:
+After a change on purpose, first update the counts in `expected_scenarios`, the steps in
+`expected_steps`, and the number of scenarios that add no coverage of their own (`adds_nothing`) in
+`scripts/test-sample.sh`, because the check fails on them before it writes the file. Then this
+command rewrites `expected-output.txt`, and the diff shows what changed. Set the path in the same
+command, because the update needs a checkout of CucumberSwift's main branch to keep the warnings:
 
 ```bash
 CUCUMBER_SWIFT_PATH=~/src/CucumberSwift UPDATE_EXPECTED_OUTPUT=1 mise run test Coverage
