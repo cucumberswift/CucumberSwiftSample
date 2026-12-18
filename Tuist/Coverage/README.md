@@ -2,7 +2,7 @@
 
 The Coverage sample shows CucumberSwift's code coverage and redundancy scores for each feature. A
 macOS unit test bundle runs feature files against one framework, `Calculator`. Each feature file
-raises one issue on purpose, and an optimized version next to it raises none.
+raises one kind of issue on purpose, and an optimized version next to it raises none.
 
 **CucumberSwift version:** 6.10.0 or later. CucumberSwift only warns about coverage by default, so the
 scheme sets the error levels. 6.10.0 scores each Rule of a feature.
@@ -11,15 +11,15 @@ scheme sets the error levels. 6.10.0 scores each Rule of a feature.
 
 ## Feature files
 
-The sample has seven pairs of feature files in `Tests/Features`. The first file of each pair raises an
+The sample has seven pairs of feature files in `Tests/Features`. The first file of each pair raises one kind of
 issue, and its `-optimized` version raises none:
 
 | Feature file | Issue | Optimized version |
 |---|---|---|
 | `Dividing.feature` | A coverage warning: 78%, at or below 80% | Adds a scenario that divides by zero: 92% |
 | `Classifying.feature` | A coverage error: 58%, at or below 60% | Classifies a number for each case of `classify(_:)`: 100% |
-| `Adding.feature` | A redundancy error: 50%, at or above 40% | Adds the positive numbers in one Scenario Outline: 0% |
-| `Subtracting.feature` | A redundancy warning: 33%, at or above 30% | Removes the redundant scenario: 0% |
+| `Adding.feature` | A redundancy error: 50%, at or above 40%, and a warning on each redundant scenario and step | Adds the positive numbers in one Scenario Outline: 0% |
+| `Subtracting.feature` | A redundancy warning: 33%, at or above 30%, and a warning on the redundant scenario and steps | Removes the redundant scenario: 0% |
 | `Showing.feature` | A coverage warning on the Rule `A quotient shows its whole number`: 78%, at or below 80% | Adds a scenario that divides by zero to the Rule: 92% |
 | `Decimals.feature` | A redundant step warning on each `Given` step that sets the decimal places | Sets the decimal places in the Background: no warnings |
 | `Doubling.feature` | A redundant step warning on each `When` step | Keys in the number in the Background: no warnings |
@@ -42,8 +42,9 @@ whenever the tests are built with it. It depends on CucumberSwift 6.10.0 or late
 
 ## Run it
 
-You need Xcode 16.3 or later and [mise](https://mise.jdx.dev), which installs the version of
-[Tuist](https://tuist.dev) this repository pins. From the repository root:
+You need [mise](https://mise.jdx.dev), which installs the version of [Tuist](https://tuist.dev) this
+repository pins. Generating the projects needs Xcode 26.3, the Xcode that our GitHub Actions CI workflow uses
+for generation. Running the tests needs Xcode 16.3 or later. From the repository root:
 
 ```bash
 mise install
@@ -63,7 +64,7 @@ that suggest a Scenario Outline, and the steps of Decimals and Doubling that thi
 CucumberSwift 6.10.0 prints the errors but not the warnings. The path that you give CucumberSwift
 decides what the check compares. Without `CUCUMBER_SWIFT_PATH`, it compares the summaries and
 errors. With it, it compares the warnings too, so point it at a checkout that prints them, such as
-CucumberSwift's main branch. CI sets it only on the main leg.
+CucumberSwift's main branch. Our CI sets it only on the main leg.
 
 To build against a checkout of CucumberSwift of your own, set `CUCUMBER_SWIFT_PATH` to its absolute
 path, as the repository README describes:
@@ -74,11 +75,11 @@ CUCUMBER_SWIFT_PATH=~/src/CucumberSwift mise run generate
 
 To run `tuist generate` in this folder instead, name the variable `TUIST_CUCUMBER_SWIFT_PATH`.
 
-After a change on purpose, first update the counts in `expected_scenarios`, the steps in
-`expected_steps`, and the number of scenarios that add no coverage of their own (`adds_nothing`) in
-`scripts/test-sample.sh`, because the check fails on them before it writes the file. Then this
-command rewrites `expected-output.txt`, and the diff shows what changed. Set the path in the same
-command, because the update needs a checkout of CucumberSwift's main branch to keep the warnings:
+Update the counts in `expected_scenarios`, the steps in `expected_steps`, and the number of
+scenarios that add no coverage of their own (`adds_nothing`) in `scripts/test-sample.sh` first after
+a change on purpose, because the check fails on them before it writes the file. Then this command
+rewrites `expected-output.txt`, and the diff shows what changed. Set the path in the same command,
+because the update needs a checkout of CucumberSwift's main branch to keep the warnings:
 
 ```bash
 CUCUMBER_SWIFT_PATH=~/src/CucumberSwift UPDATE_EXPECTED_OUTPUT=1 mise run test Coverage

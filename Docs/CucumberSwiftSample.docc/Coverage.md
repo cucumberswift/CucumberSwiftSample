@@ -1,6 +1,6 @@
 # Coverage
 
-Score the code coverage and redundancy of each feature. A macOS unit test bundle runs fourteen feature files against a framework. CucumberSwift scores how much of the framework's code each feature's scenarios run, and how much of it they run more than once.
+Score the code coverage and redundancy of each feature. A macOS unit test bundle runs fourteen feature files against a framework. CucumberSwift scores how much of the framework's code each feature's scenarios run, and what share of the scenarios add no coverage of their own.
 
 ## Overview
 
@@ -8,21 +8,21 @@ Score the code coverage and redundancy of each feature. A macOS unit test bundle
 |---|---|
 | Platform | macOS |
 | Test target | A unit test bundle, `CoverageTests`, with a macOS 14.0 deployment target, built in Swift 6 language mode, and the `Calculator` framework that it tests |
-| Xcode | 16.3 or later, and 26 to see the warnings in the feature files |
+| Xcode | 16.3 or later to run the tests, 26.3 to generate the project, and 26 or later to see the warnings in the feature files |
 | CucumberSwift | 6.10.0 or later |
 | Source | [`Tuist/Coverage`](https://github.com/cucumberswift/CucumberSwiftSample/tree/main/Tuist/Coverage) |
 | README | [Coverage's README](https://github.com/cucumberswift/CucumberSwiftSample/blob/main/Tuist/Coverage/README.md) |
 
 ### Scoring the features
 
-The sample has seven pairs of feature files, and each first file raises one issue on its `Feature:` line or its steps. Its `-optimized` version raises none:
+The sample has seven pairs of feature files, and each first file raises one kind of issue. Its `-optimized` version raises none:
 
 | Feature file | Issue |
 |---|---|
 | `Dividing.feature` | A coverage warning, 78%, at or below 80% |
 | `Classifying.feature` | A coverage error, 58%, at or below 60% |
-| `Adding.feature` | A redundancy error, 50%, at or above 40% |
-| `Subtracting.feature` | A redundancy warning, 33%, at or above 30% |
+| `Adding.feature` | A redundancy error, 50%, at or above 40%, and a warning on each redundant scenario and step |
+| `Subtracting.feature` | A redundancy warning, 33%, at or above 30%, and a warning on the redundant scenario and steps |
 | `Showing.feature` | A coverage warning on a Rule, 78%, at or below 80% |
 | `Decimals.feature` | A redundant step warning on each `Given` step that sets the decimal places |
 | `Doubling.feature` | A redundant step warning on each `When` step |
@@ -33,7 +33,7 @@ CucumberSwift records each feature's coverage and redundancy issues in two tests
 
 ### Running the sample
 
-Run it from the repository root, with Xcode 16.3 or later and mise:
+Run it from the repository root, with mise. Generating the project needs Xcode 26.3, and running the tests needs Xcode 16.3 or later:
 
 ```bash
 mise install
