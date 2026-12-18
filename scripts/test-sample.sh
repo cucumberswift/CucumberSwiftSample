@@ -23,6 +23,7 @@ mkdir -p "$results_dir"
 expected_failures() {
   case "$1" in
     TestNavigator) echo "Apply a discount code" ;;
+    Coverage) printf '%s\n' "Classifying › Coverage scores" "Adding › Coverage scores" ;;
   esac
 }
 
@@ -34,6 +35,111 @@ parallel_plans() {
   case "$1" in
     ParallelTesting) echo "Parallel" ;;
   esac
+}
+
+# Checks that a sample that measures coverage did: a manifest with a problem-free run, a non-empty
+# coverage file for each scenario it lists, and the scenarios that each feature must list, 3 scenarios that add no coverage of their own (2 in
+# Adding, 1 in Subtracting), and the redundant steps at or above the warning level of 50%. Then it
+# compares what the run printed with expected-output.txt: the summary of each feature and Rule, and
+# each warning and error at a line of a feature file, with their percentages. The scores raise one
+# issue on each feature: Dividing's coverage and Showing's second Rule's at the warning level,
+# Classifying's coverage at the error level, Adding's redundancy at the error level, Subtracting's at
+# the warning level, and redundant steps in Decimals and Doubling. Each optimized feature raises
+# none. Prints a message and returns 1 if not.
+# The sample's scheme sends the files to coverage/ next to its Project.swift.
+check_coverage() {
+  local dir=$1 label=$2 log=$3
+  python3 - "$dir/coverage" "$label" "$log" <<'PY'
+import glob, json, os, re, sys
+folder, label, log = sys.argv[1], sys.argv[2], sys.argv[3]
+runs = sorted(glob.glob(os.path.join(folder, "run-*")), key=os.path.getmtime)
+if not runs:
+    sys.exit(f"::error::{label}: wrote no coverage run in {folder}")
+run = runs[-1]
+manifest = json.load(open(os.path.join(run, "manifest.json")))
+if manifest.get("problem"):
+    sys.exit(f"::error::{label}: coverage problem: {manifest['problem']}")
+if not manifest["scenarios"]:
+    sys.exit(f"::error::{label}: the coverage manifest lists no scenario")
+# The scenarios that the run must list, by feature: a scenario that the manifest leaves out is not
+# checked below. Change the counts when you add or remove a scenario.
+expected_scenarios = {
+    "Adding": 4, "Adding, optimized": 4, "Classifying": 1, "Classifying, optimized": 6,
+    "Decimals": 2, "Decimals, optimized": 2, "Dividing": 1, "Dividing, optimized": 2,
+    "Doubling": 2, "Doubling, optimized": 2, "Showing": 3, "Showing, optimized": 4,
+    "Subtracting": 3, "Subtracting, optimized": 2,
+}
+listed = {}
+for scenario in manifest["scenarios"]:
+    listed[scenario["featureName"]] = listed.get(scenario["featureName"], 0) + 1
+if listed != expected_scenarios:
+    sys.exit(f"::error::{label}: the manifest lists these scenarios by feature: {sorted(listed.items())}, not {sorted(expected_scenarios.items())}")
+for scenario in manifest["scenarios"]:
+    if not scenario["profiles"]:
+        sys.exit(f"::error::{label}: \"{scenario['name']}\" has no coverage file")
+    for profile in scenario["profiles"]:
+        path = os.path.join(run, profile)
+        if not os.path.exists(path) or os.path.getsize(path) == 0:
+            sys.exit(f"::error::{label}: \"{profile}\" is missing or empty")
+if manifest.get("scoresProblem"):
+    sys.exit(f"::error::{label}: no scores: {manifest['scoresProblem']}")
+# The scores of each feature, and of each of its Rules, as the manifest has them.
+features = {}
+for f in manifest.get("features", []):
+    features[(f["featureName"], f.get("rule"))] = f["scores"]
+adds_nothing = sum(s["addsNothing"] for (name, rule), scores in features.items() if not rule for s in scores["scenarios"])
+if adds_nothing != 3:
+    sys.exit(f"::error::{label}: 3 scenarios should add no coverage of their own, not {adds_nothing}")
+# Each redundant step at or above the warning level, as (line, percent, line of the other step,
+# suggests a Scenario Outline). The manifest also lists the steps below the level.
+expected_steps = {
+    "Adding": [(15, 100, 19, True), (19, 100, 15, True), (23, 100, 15, True)],
+    "Decimals": [(15, 100, 20, False), (20, 100, 15, False)],
+    "Doubling": [(15, 80, 19, False), (19, 80, 15, False)],
+    "Subtracting": [(15, 100, 23, True), (23, 100, 15, True)],
+}
+for (name, rule), scores in features.items():
+    if rule:
+        continue
+    steps = expected_steps.get(name, [])
+    found = sorted((s["line"], round(s["percent"]), s["similarTo"], s["suggestsOutline"])
+                   for s in scores.get("redundantSteps", []) if round(s["percent"]) >= 50)
+    if found != steps:
+        sys.exit(f"::error::{label}: {name}'s redundant steps should be {steps}, not {found}")
+# What the test run printed must be exactly the expected output next to Project.swift: the summary
+# that CucumberSwift prints for each feature and each Rule when it finishes, and each warning and
+# error that it prints at a line of a feature file. Times and paths vary, so they are normalized.
+# To update the file after a change on purpose, with CUCUMBER_SWIFT_PATH set so that it has the warnings:
+# UPDATE_EXPECTED_OUTPUT=1 mise run test Coverage.
+printed = []
+for line in open(log, errors="replace"):
+    line = line.rstrip("\n")
+    if re.match(r"CucumberSwift coverage: .+: \d+% of the code its scenarios ran", line):
+        printed.append(line)
+    else:
+        m = re.search(r"/Features/([\w-]+\.feature:\d+: (?:warning|error): .*)", line)
+        if m:
+            printed.append(m[1])
+# A CucumberSwift release before its next one prints the errors but not the warnings, which Xcode shows
+# from the result bundle. So the release leg compares the summaries and errors, and the main leg, which
+# sets CUCUMBER_SWIFT_PATH, compares the warnings too.
+if not os.environ.get("CUCUMBER_SWIFT_PATH"):
+    printed = [line for line in printed if ": warning: " not in line]
+printed = sorted(re.sub(r"\d+\.\d+ s\b", "N s", re.sub(r"\d+\.\d+s\b", "N s", line)) for line in printed)
+expected_file = os.path.join(os.path.dirname(folder), "expected-output.txt")
+if os.environ.get("UPDATE_EXPECTED_OUTPUT"):
+    if not os.environ.get("CUCUMBER_SWIFT_PATH"):
+        sys.exit(f"::error::{label}: UPDATE_EXPECTED_OUTPUT needs CUCUMBER_SWIFT_PATH, so the file keeps its warnings")
+    open(expected_file, "w").write("\n".join(printed) + "\n")
+expected_lines = open(expected_file).read().splitlines()
+if not os.environ.get("CUCUMBER_SWIFT_PATH"):
+    expected_lines = [line for line in expected_lines if ": warning: " not in line]
+if printed != expected_lines:
+    import difflib
+    diff = "\n".join(difflib.unified_diff(expected_lines, printed, "expected-output.txt", "printed", lineterm="", n=0))
+    sys.exit(f"::error::{label}: the printed summaries and issues differ from expected-output.txt:\n{diff}")
+print(f"{label}: {len(manifest['scenarios'])} scenarios wrote coverage; {len(printed)} printed summaries and issues match expected-output.txt")
+PY
 }
 
 # The mutation scores a sample's README and docs give, one per line: the tags that
@@ -300,6 +406,11 @@ test_sample() {
       status=1
     elif [ "$xcodebuild_status" -ne 0 ] && [ -z "$failed" ]; then
       echo "::error::$label: xcodebuild exited with $xcodebuild_status, but no test failed"
+      status=1
+    fi
+
+    # The Coverage sample's tests write a coverage file for each scenario.
+    if [ "$sample" = "Coverage" ] && ! check_coverage "$dir" "$label" "$log"; then
       status=1
     fi
 
