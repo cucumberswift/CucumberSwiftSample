@@ -66,6 +66,15 @@ decides what the check compares. Without `CUCUMBER_SWIFT_PATH`, it compares the 
 errors. With it, it compares the warnings too, so point it at a checkout that prints them, such as
 CucumberSwift's main branch. Our CI sets it only on the main leg.
 
+To test with Xcode 16.3 and generate with Xcode 26.3, as our CI does, select the first with
+`DEVELOPER_DIR` and name the second in `TUIST_DEVELOPER_DIR`:
+
+```bash
+DEVELOPER_DIR=/Applications/Xcode_16.3.app/Contents/Developer \
+TUIST_DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer \
+mise run test Coverage
+```
+
 To build against a checkout of CucumberSwift of your own, set `CUCUMBER_SWIFT_PATH` to its absolute
 path, as the repository README describes:
 

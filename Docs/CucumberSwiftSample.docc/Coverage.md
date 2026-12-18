@@ -43,6 +43,14 @@ open Tuist/Coverage/Coverage.xcodeproj
 
 Press ⌘U, then open each feature file in `Tests/Features`. Classifying's and Adding's `Coverage scores` suites fail on purpose with the errors. From the command line, `mise run test Coverage` generates the project and runs its tests, and checks that the summaries and issues that CucumberSwift prints are the lines in `expected-output.txt`.
 
+To test with Xcode 16.3 and generate with Xcode 26.3, as our GitHub Actions CI workflow does, select the first with `DEVELOPER_DIR` and name the second in `TUIST_DEVELOPER_DIR`:
+
+```bash
+DEVELOPER_DIR=/Applications/Xcode_16.3.app/Contents/Developer \
+TUIST_DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer \
+mise run test Coverage
+```
+
 ### Raising the coverage
 
 `Dividing.feature` has a coverage warning. No scenario divides by zero, so its only scenario runs 7 of the 9 regions in the functions it enters. That is 78%, at or below the warning level of 80%. `Dividing-optimized.feature` adds a scenario that divides by zero, and the 2 scenarios run 12 of 13 regions, or 92%.
